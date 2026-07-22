@@ -1,104 +1,112 @@
 import simpy
-import random
 from core import config
+from zones.robots.zone3_robots import SortingRobot, EmptyCaseLoader, FilledCasePicker
 
 class Zone3Sorting:
-    """Зона 3: Автоматическая сортировка товаров по 400 направлениям"""
-    
-    def __init__(self, env, item_input, empty_case_input, filled_case_output,sorters_count=10):
+    def __init__(self, env, item_input, empty_case_input, filled_case_output,
+                 event_log=None, sorters_count=10):
         self.env = env
         self.item_input = item_input
         self.empty_case_input = empty_case_input
         self.filled_case_output = filled_case_output
         self.sorters_count = sorters_count
-        
-        # Общие метрики
+        self.event_log = event_log
+        self.empty_loaders = [
+            EmptyCaseLoader(env, x=55, y=i*5, event_log=event_log) for i in range(10)
+        ]
+        self.filled_pickers = [
+            FilledCasePicker(env, x=65, y=i*5, event_log=event_log) for i in range(10)
+        ]
+        self._loader_cursor = 0
+        self._picker_cursor = 0
+
+
+        # Роботы-сортировщики
+        self.sorting_robots = [
+            SortingRobot(env, x=60, y=i*5, event_log=event_log)
+            for i in range(sorters_count)
+        ]
+
+        # Буферы по направлениям
+        self.direction_buffers = {
+            i: simpy.Store(env, capacity=100)
+            for i in range(1, config.DIRECTIONS_COUNT + 1)
+        }
+
         self.metrics = {
             "items_sorted": 0,
             "cases_filled": 0,
-            "sorters_utilization": [0] * self.sorters_count
+            "sorters_active": self.sorters_count,
         }
-        
-        # Создаем 10 сортировщиков
-        self.sorters = [Sorter(env, i, self.metrics) for i in range(self.sorters_count)]
-    
+
+        self.sorters = [
+            Sorter(env, i, self.metrics, self.direction_buffers, self.sorting_robots[i])
+            for i in range(self.sorters_count)
+        ]
+
+        # Процессы упаковки по направлениям
+        for direction in range(1, config.DIRECTIONS_COUNT + 1):
+            self.env.process(self.packing_process(direction))
+
     def run(self):
-        """Запускает процессы Зоны 3"""
         for sorter in self.sorters:
-            self.env.process(sorter.run(self.item_input, self.empty_case_input, self.filled_case_output))
-    
+            self.env.process(sorter.run(self.item_input))
+
     def get_metrics(self):
-        return {
-            "items_sorted": self.metrics["items_sorted"],
-            "cases_filled": self.metrics["cases_filled"],
-            "sorters_active": self.sorters_count
-        }
+        return self.metrics
+
+    def packing_process(self, direction):
+        """Ждёт 27 товаров → берёт пустой КТЯ → пакует → отправляет в зону 4."""
+        buffer = self.direction_buffers[direction]
+
+        while True:
+            # Собираем 27 товаров (без busy-wait polling!)
+            items_for_case = []
+            for _ in range(config.ITEMS_PER_CASE):
+                item = yield buffer.get()
+                items_for_case.append(item)
+
+            # Берём пустой КТЯ
+            # Берём пустой КТЯ и ставим на сортировщик (действие робота)
+            empty_case = yield self.empty_case_input.get()
+            loader = self.empty_loaders[self._loader_cursor % len(self.empty_loaders)]
+            self._loader_cursor += 1
+            yield self.env.process(loader.process(empty_case))   # ← env.process!
+            empty_case.items = items_for_case
+            empty_case.direction = direction
+
+            self.metrics["cases_filled"] += 1
+
+            # Съём заполненного КТЯ (действие робота) перед транспортом
+            picker = self.filled_pickers[self._picker_cursor % len(self.filled_pickers)]
+            self._picker_cursor += 1
+            yield self.env.process(picker.process(empty_case))   # ← env.process!
+
+            # Транспорт до зоны 4
+            transport_time = config.CONVEYOR_LENGTH_ZONE3_M / config.CONVEYOR_SPEED_M_PER_SEC / 60
+            yield self.env.timeout(transport_time)
+            yield self.filled_case_output.put(empty_case)
 
 
 class Sorter:
-    """Один сортировщик с 400 направлениями"""
-    
-    def __init__(self, env, sorter_id, shared_metrics):
+    def __init__(self, env, sorter_id, shared_metrics, direction_buffers, robot):
         self.env = env
         self.id = sorter_id
         self.shared_metrics = shared_metrics
-        
-        # ИСПРАВЛЕНИЕ: capacity=1 (один товар за раз), а не 10000!
-        self.capacity = simpy.Resource(env, capacity=1)
-        
-        # Слоты направлений
-        self.direction_slots = {dir_id: [] for dir_id in range(1, config.DIRECTIONS_COUNT + 1)}
-        
-        # Очередь заполненных слотов
-        self.filled_slots_queue = simpy.Store(env)
-    
-    def run(self, item_input, empty_case_input, filled_case_output):
-        """Основной цикл сортировщика"""
-        self.env.process(self.packing_process(empty_case_input, filled_case_output))
-        
+        self.direction_buffers = direction_buffers
+        self.robot = robot
+
+    def run(self, item_input):
         while True:
             item = yield item_input.get()
-            direction = self._get_direction()
-            
-            with self.capacity.request() as req:
-                yield req
-                sort_time = 60 / config.SORTER_CAPACITY_PER_HOUR
-                yield self.env.timeout(sort_time)
-                
-                # ИСПРАВЛЕНИЕ: Ограничиваем размер слота, чтобы не блокироваться
-                if len(self.direction_slots[direction]) < 100:  # Максимум 100 товаров в слоте
-                    self.direction_slots[direction].append(item)
-                    self.shared_metrics["items_sorted"] += 1
-                
-                # Проверяем заполненность
-                if len(self.direction_slots[direction]) >= config.ITEMS_PER_CASE:
-                    items_for_case = self.direction_slots[direction][:config.ITEMS_PER_CASE]
-                    self.direction_slots[direction] = self.direction_slots[direction][config.ITEMS_PER_CASE:]
-                    
-                    yield self.filled_slots_queue.put(items_for_case)
-    
-    def packing_process(self, empty_case_input, filled_case_output):
-        """Параллельный процесс упаковки товаров в КТЯ"""
-        while True:
-            items_for_case = yield self.filled_slots_queue.get()
-            empty_case = yield empty_case_input.get()
-            
-            empty_case.items = items_for_case
-            empty_case.direction = items_for_case[0].direction if items_for_case else None
-            
-            self.shared_metrics["cases_filled"] += 1
-            
-            self.env.process(self.transport_filled_case(empty_case, filled_case_output))
-    
-    def _get_direction(self):
-        """Определяет направление с учетом неравномерного распределения (80/20)"""
-        if random.random() < 0.80:
-            return random.randint(1, 80)
-        else:
-            return random.randint(81, 400)
-    
-    def transport_filled_case(self, case, output):
-        """Транспортировка заполненного КТЯ в Зону 4"""
-        transport_time = config.CONVEYOR_LENGTH_ZONE3_M / config.CONVEYOR_SPEED_M_PER_SEC / 60
-        yield self.env.timeout(transport_time)
-        yield output.put(case)
+
+            # Направление берём ИЗ ТОВАРА (не рандомим!)
+            direction = item.direction
+
+            # Действие робота-сортировщика
+            yield self.env.process(self.robot.process(item))
+
+            # Кладём в буфер направления
+            yield self.direction_buffers[direction].put(item)
+            self.shared_metrics["items_sorted"] += 1
+
