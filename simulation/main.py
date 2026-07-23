@@ -408,6 +408,29 @@ def run_simulation():
             'z4_trucks_loaded':    lambda: zone4.metrics['trucks_loaded'],
         }
         return mapping[key]()
+
+    def build_snapshot():
+        """Фиксирует независимую копию метрик на текущий момент симуляции."""
+        return {
+            "time_minutes": int(env.now),
+            "time_str": f"{int(env.now // 60):02d}:{int(env.now % 60):02d}",
+            "zone1": dict(zone1.get_metrics()),
+            "zone2": dict(zone2.get_metrics()),
+            "zone3": dict(zone3.get_metrics()),
+            "zone4": dict(zone4.get_metrics()),
+            "tara_system": dict(tara_system.get_metrics()),
+            "bottlenecks": {
+                "zone4_buffer_utilization_pct": round(
+                    min((zone4.metrics["pallets_in_buffer"] / config.OUTBOUND_BUFFER_CAPACITY) * 100, 100.0), 1
+                ),
+                "sorter_avg_utilization_pct": round(
+                    min((zone3.metrics["items_sorted"] / max(1, env.now)) / (10000 / 60) * 100, 100.0), 1
+                ),
+                "zone1_pallet_buffer_pct": round(
+                    (zone1.metrics["pallets_in_buffer"] / config.PALLET_BUFFER_CAPACITY) * 100, 1
+                ),
+            },
+        }
     
     def collect_metrics(env):
         nonlocal current_hour
@@ -439,27 +462,8 @@ def run_simulation():
             hour_counters['z4_pallets_formed']   = zone4.metrics['pallets_formed']   - last_hour_values['z4_pallets_formed']
             hour_counters['z4_trucks_loaded']    = zone4.metrics['trucks_loaded']    - last_hour_values['z4_trucks_loaded']
 
-            # ── Снэпшот (без изменений) ──
-            snapshot = {
-                "time_minutes": int(env.now),
-                "time_str": f"{int(env.now // 60):02d}:{int(env.now % 60):02d}",
-                "zone1": zone1.get_metrics(),
-                "zone2": zone2.get_metrics(),
-                "zone3": zone3.get_metrics(),
-                "zone4": zone4.get_metrics(),
-                "tara_system": tara_system.get_metrics(),
-                "bottlenecks": {
-                    "zone4_buffer_utilization_pct": round(
-                        min((zone4.metrics["pallets_in_buffer"] / config.OUTBOUND_BUFFER_CAPACITY) * 100, 100.0), 1
-                    ),
-                    "sorter_avg_utilization_pct": round(
-                        min((zone3.metrics["items_sorted"] / max(1, env.now)) / (10000 / 60) * 100, 100.0), 1
-                    ),
-                    "zone1_pallet_buffer_pct": round(
-                        (zone1.metrics["pallets_in_buffer"] / config.PALLET_BUFFER_CAPACITY) * 100, 1
-                    ),
-                },
-            }
+            # ── Снэпшот ──
+            snapshot = build_snapshot()
             metrics_timeline.append(snapshot)
 
             if int(env.now) % 60 == 0:
@@ -476,6 +480,9 @@ def run_simulation():
     
     env.process(collect_metrics(env))
     env.run(until=duration_minutes)
+
+    if not metrics_timeline or metrics_timeline[-1].get("time_minutes") != int(env.now):
+        metrics_timeline.append(build_snapshot())
     
     print(f"\n✅ Симуляция завершена.")
     print(f"📊 Итоговые метрики:")

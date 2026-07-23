@@ -1,0 +1,9 @@
+{
+  "inflow_multiplier": 1.0,
+  "sorters_count": 10,
+  "nonsort_percent": 0.05,
+  "docks_available": 24,
+  "duration_minutes": 120,
+  "processing_time_multiplier": 1.0,
+  "scenario_name": "Базовый сценарий (Default)"
+}
