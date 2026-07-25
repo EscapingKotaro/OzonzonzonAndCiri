@@ -128,12 +128,62 @@ def setup_page() -> None:
         .hero h1 { margin: 0; font-size: 2.05rem; letter-spacing: .01em; }
         .hero p { margin: .35rem 0 0; color: #9eb6d8; }
         .kpi-card {
-            min-height: 112px; padding: 14px 16px; border-radius: 16px;
+            min-height: 88px; padding: 13px 15px; border-radius: 14px;
             background: rgba(14, 34, 58, .92); border: 1px solid rgba(112, 169, 235, .18);
         }
         .kpi-title { color: #9eb6d8; font-size: .82rem; }
         .kpi-value { color: #f4f8ff; font-size: 1.55rem; font-weight: 750; margin-top: .35rem; }
         .kpi-note { color: #7f97b8; font-size: .76rem; margin-top: .25rem; }
+        .warehouse-header {
+            display: flex; align-items: center; justify-content: space-between; gap: 18px;
+            margin: 30px 0 12px; padding: 16px 18px; border-radius: 18px;
+            background: linear-gradient(135deg, rgba(17, 45, 76, .94), rgba(9, 27, 48, .94));
+            border: 1px solid rgba(125, 184, 255, .2);
+        }
+        .warehouse-kicker {
+            color: #7f9bbd; font-size: .68rem; font-weight: 800;
+            letter-spacing: .14em; text-transform: uppercase;
+        }
+        .warehouse-header h2 { margin: 3px 0 0; color: #f8fafc; font-size: 1.5rem; }
+        .warehouse-header-meta {
+            flex: 0 0 auto; padding: 7px 10px; border-radius: 999px;
+            color: #dbeafe; background: rgba(59, 130, 246, .13);
+            border: 1px solid rgba(125, 184, 255, .18); font-size: .76rem;
+        }
+        .warehouse-subhead {
+            display: flex; align-items: end; justify-content: space-between; gap: 18px;
+            margin: 20px 0 8px;
+        }
+        .warehouse-subhead h3 { margin: 0; color: #f8fafc; font-size: 1.08rem; }
+        .warehouse-subhead span { color: #7890ad; font-size: .75rem; }
+        .warehouse-flow-legend {
+            display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 2px 0 10px;
+            color: #93a9c4; font-size: .74rem;
+        }
+        .warehouse-flow-legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .warehouse-flow-legend i { width: 18px; height: 3px; border-radius: 99px; display: inline-block; }
+        .zone-metrics {
+            display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 9px;
+            margin: 8px 0 12px;
+        }
+        .zone-metric {
+            padding: 11px 12px; border-radius: 12px; background: rgba(13, 33, 56, .82);
+            border: 1px solid rgba(148, 163, 184, .14);
+        }
+        .zone-metric span { display: block; color: #829ab8; font-size: .72rem; }
+        .zone-metric b { display: block; color: #f8fafc; font-size: 1.08rem; margin-top: 3px; }
+        .equipment-card {
+            display: grid; grid-template-columns: 58px minmax(220px, 1.5fr) repeat(2, minmax(120px, .8fr));
+            gap: 12px; align-items: center; padding: 13px 15px; border-radius: 15px;
+            background: rgba(13, 33, 56, .9); border: 1px solid rgba(125, 184, 255, .17);
+        }
+        .equipment-badge {
+            width: 52px; height: 52px; border-radius: 13px; display: flex; align-items: center;
+            justify-content: center; background: #8fd3ff; color: #071424; font-weight: 900;
+        }
+        .equipment-name b { display:block; color:#f8fafc; }
+        .equipment-name span, .equipment-value span { display:block; color:#829ab8; font-size:.72rem; }
+        .equipment-value b { display:block; color:#e7eef8; font-size:.83rem; margin-top:2px; overflow-wrap:anywhere; }
         .rate-card {
             padding: 14px 15px; border-radius: 18px; min-height: 126px;
             background: linear-gradient(180deg, rgba(17, 42, 71, .94), rgba(10, 27, 48, .94));
@@ -230,6 +280,9 @@ def setup_page() -> None:
         @media (max-width: 900px) {
             .plant-map, .plant-branch { grid-template-columns: 1fr; }
             .robot-overview { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
+            .zone-metrics { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+            .equipment-card { grid-template-columns: 52px 1fr; }
+            .warehouse-header { align-items: flex-start; flex-direction: column; }
         }
         </style>
         """,
@@ -294,7 +347,10 @@ def readable_dataframe(df: pd.DataFrame) -> pd.DataFrame:
 
 def params_dataframe(params: dict[str, Any]) -> pd.DataFrame:
     return pd.DataFrame(
-        [{"Параметр": param_label(str(key)), "Значение": value} for key, value in params.items()]
+        [{
+            "Параметр": param_label(str(key)),
+            "Значение": f"{value:g}" if isinstance(value, (int, float)) and not isinstance(value, bool) else str(value),
+        } for key, value in params.items()]
     )
 
 
@@ -491,59 +547,8 @@ def timeline_data_warning(timeline: list[dict[str, Any]]) -> str | None:
         if first_value is not None and last_value is not None and first_value == last_value and last_value > 1000:
             flat_large.append(metric_label(name))
     if flat_large:
-        return (
-            "Файл результатов выглядит созданным старой версией модели: крупные счётчики уже заполнены "
-            "в первом снимке и дальше не меняются. Я исправил сохранение snapshot в `simulation/main.py`; "
-            "перезапустите симуляцию, чтобы скорости и графики считались по настоящей динамике. "
-            f"Подозрительные поля: {', '.join(flat_large)}."
-        )
+        return "Результаты устарели. Перезапустите симуляцию."
     return None
-
-
-def collect_diagnostics(timeline: list[dict[str, Any]]) -> dict[str, Any]:
-    expected = [
-        "zone1.pallets_received", "zone1.pallets_processed", "zone1.pallets_in_buffer", "zone1.cases_unpacked",
-        "zone2.items_scanned", "zone2.scan_errors", "zone2.nonsort_items",
-        "zone3.items_sorted", "zone3.sorters_active", "zone3.items_per_sorter",
-        "zone4.cases_packed", "zone4.pallets_formed", "zone4.pallets_in_buffer", "zone4.trucks_loaded",
-        "returns.cases_returned_80", "returns.cases_scrapped_20", "returns.new_cases_created",
-        "system.total_items_in", "system.total_items_out", "system.items_in_progress", "system.efficiency_percent",
-    ]
-    missing = sorted({path for snapshot in timeline for path in expected if get_path(snapshot, path) is None})
-    negatives: list[str] = []
-    for snapshot in timeline:
-        minute = snapshot.get("time_minutes", "?")
-        pallets = numeric(metric(snapshot, "pallets_formed")[0])
-        trucks = numeric(metric(snapshot, "trucks_loaded")[0])
-        if pallets is not None and trucks is not None:
-            raw = pallets - trucks * 16
-            if raw < 0:
-                negatives.append(f"минута {minute}: сформированные палеты минус загруженные машины * 16 = {raw}")
-    return {"missing": missing, "negative_estimates": negatives}
-
-
-def status_class(snapshot: dict[str, Any], metric_name: str, value_name: str | None = None) -> str:
-    value, _, _ = metric(snapshot, metric_name)
-    number = numeric(value)
-    if number is None:
-        return "nodata"
-    if value_name == "percent":
-        if number >= 90:
-            return "bad"
-        if number >= 70:
-            return "warn"
-        return "ok"
-    if metric_name in {"pallets_in_buffer", "pallets_in_outbound_buffer"}:
-        if number >= 500:
-            return "bad"
-        if number >= 150:
-            return "warn"
-    if metric_name == "items_in_progress":
-        if number >= 200_000:
-            return "bad"
-        if number >= 80_000:
-            return "warn"
-    return "ok"
 
 
 def render_kpi_cards(snapshot: dict[str, Any], timeline: list[dict[str, Any]], index: int) -> None:
@@ -557,163 +562,306 @@ def render_kpi_cards(snapshot: dict[str, Any], timeline: list[dict[str, Any]], i
     ]
     cols = st.columns(3)
     for idx, (title, name) in enumerate(cards):
-        value, source, fallback = metric(snapshot, name)
-        note = "Данные есть" if source else "Нет данных"
-        if fallback:
-            note = "Взято из совместимого поля"
+        value = metric(snapshot, name)[0]
         with cols[idx % 3]:
             st.markdown(
                 f"<div class='kpi-card'><div class='kpi-title'>{title}</div>"
-                f"<div class='kpi-value'>{format_value(value)}</div>"
-                f"<div class='kpi-note'>{note}</div></div>",
+                f"<div class='kpi-value'>{format_value(value)}</div></div>",
                 unsafe_allow_html=True,
             )
 
-    st.subheader("Скорость за последний час")
-    rate_names = [
-        ("Сканирование, шт/ч", "items_scanned"),
-        ("Сортировка, шт/ч", "items_sorted"),
-        ("Упаковка, КТЯ/ч", "cases_packed"),
-        ("Палетизация, палет/ч", "pallets_formed"),
-    ]
-    rate_cols = st.columns(4)
-    for col, (title, name) in zip(rate_cols, rate_names):
-        rate, window = delta_per_hour(timeline, index, name)
-        if rate is None:
-            badge = "Нет данных"
-            badge_class = "rate-missing"
-            explain = "В окне нет двух валидных снимков для расчёта."
-        elif abs(rate) < 0.0001:
-            badge = f"Нет прироста за {window:.0f} мин" if window else "Нет прироста"
-            badge_class = "rate-idle"
-            explain = "Счётчик есть, но за выбранное окно он не вырос."
-        else:
-            badge = f"Окно: {window:.0f} мин" if window else "Расчётное окно"
-            badge_class = "rate-ok"
-            explain = "Скорость считается по разнице накопительных счётчиков."
-        col.markdown(
-            f"<div class='rate-card'><div class='rate-title'>{title}</div>"
-            f"<div class='rate-value'>{format_value(rate)}</div>"
-            f"<span class='rate-note {badge_class}'>{badge}</span>"
-            f"<div class='rate-explain'>{explain}</div></div>",
-            unsafe_allow_html=True,
+
+def warehouse_zone_metrics(
+    snapshot: dict[str, Any], timeline: list[dict[str, Any]], index: int
+) -> dict[str, dict[str, Any]]:
+    def value(name: str) -> Any:
+        return metric(snapshot, name)[0]
+
+    def rate(name: str) -> str:
+        return f"{format_value(delta_per_hour(timeline, index, name)[0])}/ч"
+
+    return {
+        "Зона 1": {
+            "title": "Приёмка и депалетизация", "short": "Приёмка", "color": "#27b7ea",
+            "metrics": [
+                ("Палет принято", format_value(value("pallets_received"))),
+                ("Поток", rate("pallets_received")),
+                ("Буфер", format_value(value("pallets_in_buffer"))),
+                ("Разобрано", format_value(value("pallets_processed"))),
+            ],
+        },
+        "Зона 2": {
+            "title": "Индукция и DWS", "short": "Индукция и DWS", "color": "#8b7cf6",
+            "metrics": [
+                ("КТЯ вскрыто", format_value(get_path(snapshot, "zone2.cases_opened"))),
+                ("Поток", rate("items_scanned")),
+                ("Отсканировано", format_value(value("items_scanned"))),
+                ("Nonsort", format_value(value("nonsort_items"))),
+            ],
+        },
+        "Зона 3": {
+            "title": "Автоматическая сортировка", "short": "Сортировка", "color": "#24c78a",
+            "metrics": [
+                ("Отсортировано", format_value(value("items_sorted"))),
+                ("Поток", rate("items_sorted")),
+                ("Сортировщиков", format_value(value("sorters_active"))),
+                ("Загрузка", format_value(value("sorter_avg_utilization_pct"), "%")),
+            ],
+        },
+        "Зона 4": {
+            "title": "Палетизация и отгрузка", "short": "Отгрузка", "color": "#f59e0b",
+            "metrics": [
+                ("КТЯ упаковано", format_value(value("cases_packed"))),
+                ("Палет сформировано", format_value(value("pallets_formed"))),
+                ("Буфер палет", format_value(value("pallets_in_outbound_buffer"))),
+                ("Машин загружено", format_value(value("trucks_loaded"))),
+            ],
+        },
+    }
+
+
+def warehouse_overview_figure(zone_data: dict[str, dict[str, Any]], selected_zone: str) -> go.Figure:
+    fig = go.Figure()
+    bounds = {
+        "Зона 1": (10, 46, 52, 91),
+        "Зона 2": (47.5, 95, 52, 91),
+        "Зона 3": (47.5, 124, 10, 50.5),
+        "Зона 4": (125.5, 154, 10, 91),
+    }
+    fig.add_shape(
+        type="rect", x0=10, y0=10, x1=154, y1=91,
+        line=dict(color="#52647b", width=2), fillcolor="#091727", layer="below",
+    )
+    fig.add_shape(
+        type="rect", x0=0, y0=10, x1=10, y1=91,
+        line=dict(width=0), fillcolor="#101c2b", layer="below",
+    )
+    fig.add_shape(
+        type="rect", x0=154, y0=10, x1=164, y1=91,
+        line=dict(width=0), fillcolor="#101c2b", layer="below",
+    )
+    fig.add_shape(
+        type="rect", x0=10, y0=10, x1=46, y1=50.5,
+        line=dict(color="#395069", width=1), fillcolor="#0d1d30", layer="below",
+    )
+    fig.add_annotation(
+        x=28, y=47.4, text="<b>ОБОРОТНАЯ ТАРА</b>", showarrow=False,
+        font=dict(size=9, color="#7187a1"),
+    )
+
+    for zone_id, (x0, x1, y0, y1) in bounds.items():
+        data = zone_data[zone_id]
+        color = data["color"]
+        selected = zone_id == selected_zone
+        fig.add_shape(
+            type="rect", x0=x0, y0=y0, x1=x1, y1=y1,
+            line=dict(color="#facc15" if selected else "rgba(255,255,255,0.12)", width=4 if selected else 1),
+            fillcolor=color, opacity=0.30 if selected else 0.04, layer="below",
         )
 
+    for zone_id, (x0, x1, y0, y1) in bounds.items():
+        xs, ys = [], []
+        for gx in range(int(x0) + 1, int(x1), 2):
+            for gy in range(int(y0) + 1, int(y1), 2):
+                xs.append(gx)
+                ys.append(gy)
+        fig.add_trace(go.Scatter(
+            x=xs, y=ys, mode="markers",
+            marker=dict(size=8, color="rgba(0,0,0,0)", line=dict(width=0)),
+            customdata=[[zone_id]] * len(xs),
+            hoverinfo="none", showlegend=False,
+        ))
 
-def node_html(title: str, lines: list[str], css_class: str) -> str:
-    body = "".join(f"<div class='node-line'>{line}</div>" for line in lines)
-    return f"<div class='node {css_class}'><div class='node-title'>{title}</div>{body}</div>"
+    # Въездные доки, палетный буфер и линии депалетизации.
+    for index, door_y in enumerate([57, 63, 69, 75, 81, 87], start=1):
+        fig.add_shape(
+            type="rect", x0=8.7, y0=door_y - 1.7, x1=10, y1=door_y + 1.7,
+            line=dict(color="#91a5bd", width=1), fillcolor="#304157", layer="below",
+        )
+        fig.add_shape(
+            type="rect", x0=2, y0=door_y - 1.35, x1=8.5, y1=door_y + 1.35,
+            line=dict(color="#41536a", width=1), fillcolor="#172638", layer="below",
+        )
+        if index <= 4:
+            fig.add_shape(
+                type="rect", x0=14, y0=56 + index * 6, x1=19, y1=59.7 + index * 6,
+                line=dict(color="#51c9f2", width=1), fillcolor="#143c52", layer="below",
+            )
+    for line_y in [60, 65, 70, 75, 80]:
+        fig.add_shape(
+            type="line", x0=21, y0=line_y, x1=43, y1=line_y,
+            line=dict(color="#2f8aac", width=2), layer="below",
+        )
+        for x0 in [26, 34]:
+            fig.add_shape(
+                type="rect", x0=x0, y0=line_y - 1.7, x1=x0 + 4, y1=line_y + 1.7,
+                line=dict(color="#53c9f1", width=1), fillcolor="#153a50", layer="below",
+            )
+    fig.add_annotation(x=28, y=54.5, text="20 постов", showarrow=False, font=dict(size=9, color="#75cfee"))
 
+    # Двадцать инфид-линий показаны компактным банком; DWS-порталы стоят перед слиянием.
+    for line_y in [58, 62, 66, 70, 74, 78, 82]:
+        fig.add_shape(
+            type="line", x0=51, y0=line_y, x1=91, y1=line_y,
+            line=dict(color="#7666d8", width=2.4), layer="below",
+        )
+        fig.add_shape(
+            type="rect", x0=78, y0=line_y - 1.25, x1=81, y1=line_y + 1.25,
+            line=dict(color="#c4b5fd", width=1), fillcolor="#332765", layer="below",
+        )
+    fig.add_shape(
+        type="line", x0=92, y0=57, x1=92, y1=84,
+        line=dict(color="#a78bfa", width=5), layer="below",
+    )
+    fig.add_annotation(x=68, y=54.5, text="20 линий · DWS", showarrow=False, font=dict(size=9, color="#b8aafb"))
 
-def line_total_flow(snapshot: dict[str, Any], timeline: list[dict[str, Any]], index: int, name: str, label: str) -> list[str]:
-    total = metric(snapshot, name)[0]
-    rate, window = delta_per_hour(timeline, index, name)
-    window_text = f"{window:.0f} мин" if window else "н/д"
-    return [
-        f"Всего обработано: <b>{format_value(total)}</b>",
-        f"<span class='node-flow'>Текущий поток: <b>{format_value(rate)}/ч</b></span>",
-        f"Окно расчёта: {window_text}",
-        label,
-    ]
+    # Главный сортировщик: замкнутый контур, чуты и буферы направлений.
+    fig.add_shape(
+        type="rect", x0=57, y0=18, x1=116, y1=42,
+        line=dict(color="#3bd39c", width=3), fillcolor="#0d2c28", layer="below",
+    )
+    fig.add_shape(
+        type="rect", x0=67, y0=25, x1=106, y1=35,
+        line=dict(color="#2fb784", width=2), fillcolor="#091d1c", layer="below",
+    )
+    for chute_x in range(59, 116, 5):
+        fig.add_shape(
+            type="line", x0=chute_x, y0=15, x1=chute_x, y1=18,
+            line=dict(color="#5ce0b2", width=2), layer="below",
+        )
+        fig.add_shape(
+            type="line", x0=chute_x, y0=42, x1=chute_x, y1=45,
+            line=dict(color="#5ce0b2", width=2), layer="below",
+        )
+    for sorter_x in [62, 72, 82, 92, 102]:
+        fig.add_shape(
+            type="rect", x0=sorter_x, y0=19.5, x1=sorter_x + 4, y1=22.3,
+            line=dict(color="#8ef0c9", width=1), fillcolor="#1b7158", layer="below",
+        )
+    fig.add_annotation(x=86.5, y=29.7, text="<b>CROSS-BELT</b><br>чуты направлений",
+                       showarrow=False, font=dict(size=10, color="#9ce9cf"))
 
+    # Упаковочные ячейки, палетный буфер и выходные ворота.
+    for row in range(5):
+        y0 = 57 + row * 5.3
+        fig.add_shape(
+            type="rect", x0=129, y0=y0, x1=136, y1=y0 + 3.2,
+            line=dict(color="#f6b63d", width=1), fillcolor="#423116", layer="below",
+        )
+        fig.add_shape(
+            type="rect", x0=140, y0=y0, x1=147, y1=y0 + 3.2,
+            line=dict(color="#f6b63d", width=1), fillcolor="#423116", layer="below",
+        )
+    for col in range(3):
+        for row in range(4):
+            fig.add_shape(
+                type="rect", x0=129 + col * 6.3, y0=16 + row * 6.5,
+                x1=133.5 + col * 6.3, y1=20.2 + row * 6.5,
+                line=dict(color="#d99a25", width=1), fillcolor="#342a18", layer="below",
+            )
+    for door_y in [17, 23, 29, 35, 41, 47]:
+        fig.add_shape(
+            type="rect", x0=154, y0=door_y - 1.7, x1=155.3, y1=door_y + 1.7,
+            line=dict(color="#91a5bd", width=1), fillcolor="#304157", layer="below",
+        )
+        fig.add_shape(
+            type="rect", x0=155.5, y0=door_y - 1.35, x1=162, y1=door_y + 1.35,
+            line=dict(color="#41536a", width=1), fillcolor="#172638", layer="below",
+        )
+    fig.add_annotation(x=140, y=53.8, text="10 линий упаковки", showarrow=False,
+                       font=dict(size=9, color="#efbc57"))
+    fig.add_annotation(x=140, y=13.1, text="буфер палет → 24 ворот", showarrow=False,
+                       font=dict(size=9, color="#b59355"))
 
-def render_plant_scheme(snapshot: dict[str, Any], timeline: list[dict[str, Any]], index: int) -> None:
-    def number(name: str) -> float:
-        return numeric(metric(snapshot, name)[0]) or 0
+    # Обратный контур КТЯ и отдельная ветка нестандарта.
+    for col in range(4):
+        for row in range(3):
+            fig.add_shape(
+                type="rect", x0=15 + col * 6, y0=19 + row * 6,
+                x1=19 + col * 6, y1=23 + row * 6,
+                line=dict(color="#4e8daa", width=1), fillcolor="#163044", layer="below",
+            )
+    fig.add_shape(
+        type="path", path="M 128,12 L 42,12 L 42,30 L 55,30",
+        line=dict(color="#4aa3c5", width=2, dash="dash"), layer="below",
+    )
+    fig.add_annotation(x=82, y=12.8, text="← возврат пустых КТЯ", showarrow=False,
+                       font=dict(size=9, color="#5799b4"))
+    fig.add_shape(
+        type="path", path="M 81,84 L 120,84 L 120,81 L 128,81",
+        line=dict(color="#f59e0b", width=2, dash="dot"), layer="below",
+    )
+    fig.add_annotation(x=105, y=85.3, text="nonsort →", showarrow=False,
+                       font=dict(size=9, color="#d99a31"))
 
-    def rate_text(name: str) -> str:
-        rate, _ = delta_per_hour(timeline, index, name)
-        return f"{format_value(rate)}/ч"
+    # Основной поток между зонами.
+    for x, y, text, ax, ay in [
+        (46.7, 71, "", -22, 0),
+        (92, 51, "", 0, -22),
+        (124.7, 31, "", -22, 0),
+        (154.2, 31, "", -22, 0),
+    ]:
+        fig.add_annotation(
+            x=x, y=y, text=text, showarrow=True, arrowhead=2, arrowsize=1,
+            arrowwidth=2, arrowcolor="#78a9d5", ax=ax, ay=ay,
+        )
 
-    pallets_received = number("pallets_received")
-    pallets_processed = number("pallets_processed")
-    pallet_buffer = number("pallets_in_buffer")
-    cases_unpacked = number("cases_unpacked")
-    cases_opened = numeric(get_path(snapshot, "zone2.cases_opened")) or 0
-    items_scanned = number("items_scanned")
-    nonsort_items = number("nonsort_items")
-    items_sorted = number("items_sorted")
-    cases_filled = number("cases_filled")
-    cases_packed = number("cases_packed")
-    pallets_formed = number("pallets_formed")
-    trucks_loaded = number("trucks_loaded")
-    returned_cases = number("cases_returned_80")
-    scrapped_cases = number("cases_scrapped_20")
-    new_cases = number("new_cases_created")
-
-    pallets_in_work = max(0, pallets_received - pallets_processed - pallet_buffer)
-    cases_before_open = max(0, cases_unpacked - cases_opened)
-    sort_queue_items = max(0, items_scanned - nonsort_items - items_sorted)
-    sorted_items_wait_case = max(0, items_sorted - cases_filled * 27)
-    filled_cases_wait_pack = max(0, cases_filled - cases_packed)
-    sealed_cases_wait_pallet = max(0, cases_packed - pallets_formed * 20)
-    outbound_pallets_exact = number("pallets_in_outbound_buffer")
-    outbound_pallets_est = max(0, pallets_formed - trucks_loaded * 16)
-    nonsort_wait_est = max(0, nonsort_items - trucks_loaded * 16 * 29)
-    empty_cases_est = max(0, 3500 + returned_cases + new_cases - cases_filled)
-
-    main_nodes = [
-        ("1. Приёмка палет", [
-            f"Вошло всего: <b>{format_value(pallets_received)}</b>",
-            f"Поток: <b>{rate_text('pallets_received')}</b>",
-            f"Буфер палет: <b>{format_value(pallet_buffer)}</b>",
-            f"В обработке: <b>{format_value(pallets_in_work)}</b>",
-        ], status_class(snapshot, "pallets_in_buffer"), False),
-        ("2. Депалетизация / КТЯ", [
-            f"Палет разобрано: <b>{format_value(pallets_processed)}</b>",
-            f"КТЯ на выходе: <b>{format_value(cases_unpacked)}</b>",
-            f"КТЯ до вскрытия: <b>{format_value(cases_before_open)}</b>",
-            f"Поток КТЯ: <b>{rate_text('cases_unpacked')}</b>",
-        ], status_class(snapshot, "cases_unpacked"), True),
-        ("3. Сканирование", [
-            f"КТЯ вскрыто: <b>{format_value(cases_opened)}</b>",
-            f"Товаров сканировано: <b>{format_value(items_scanned)}</b>",
-            f"Поток скана: <b>{rate_text('items_scanned')}</b>",
-            f"Нестандартных отведено: <b>{format_value(nonsort_items)}</b>",
-        ], status_class(snapshot, "items_scanned"), False),
-        ("4. Сортировка", [
-            f"Очередь после DWS: <b>{format_value(sort_queue_items)}</b>",
-            f"Отсортировано: <b>{format_value(items_sorted)}</b>",
-            f"В слотах до КТЯ: <b>{format_value(sorted_items_wait_case)}</b>",
-            f"Сортировщиков: <b>{format_value(number('sorters_active'))}</b>",
-        ], status_class(snapshot, "sorter_avg_utilization_pct", "percent"), True),
-        ("5. Упаковка и отгрузка", [
-            f"Заполнено КТЯ: <b>{format_value(cases_filled)}</b>",
-            f"Ждут упаковки: <b>{format_value(filled_cases_wait_pack)}</b>",
-            f"Ждут палеты: <b>{format_value(sealed_cases_wait_pallet)}</b>",
-            f"Палет к отгрузке: <b>{format_value(outbound_pallets_exact)}</b>",
-            f"Машин загружено: <b>{format_value(trucks_loaded)}</b>",
-        ], status_class(snapshot, "pallets_in_outbound_buffer"), True),
-    ]
-    branch_nodes = [
-        ("Ветка нестандартных товаров", [
-            f"Всего нестандартных: <b>{format_value(nonsort_items)}</b>",
-            f"Оценка в тележках/очереди: <b>{format_value(nonsort_wait_est)}</b>",
-            "Расход считается через 16 тележек по 29 товаров на машину.",
-        ], "warn" if nonsort_wait_est > 0 else "ok", True),
-        ("Пустые КТЯ / тара", [
-            f"Вернулось годных: <b>{format_value(returned_cases)}</b>",
-            f"Брак КТЯ: <b>{format_value(scrapped_cases)}</b>",
-            f"Новых собрано: <b>{format_value(new_cases)}</b>",
-            f"Оценка пустых КТЯ: <b>{format_value(empty_cases_est)}</b>",
-        ], "warn" if scrapped_cases > returned_cases * 0.25 and returned_cases else "ok", True),
-        ("Отгрузочный двор", [
-            f"Палет сформировано: <b>{format_value(pallets_formed)}</b>",
-            f"Буфер З4 точно: <b>{format_value(outbound_pallets_exact)}</b>",
-            f"Не уехало оценочно: <b>{format_value(outbound_pallets_est)}</b>",
-            f"Поток палет: <b>{rate_text('pallets_formed')}</b>",
-        ], status_class(snapshot, "pallets_in_outbound_buffer"), True),
-    ]
-
-    def card(title: str, lines: list[str], css_class: str, estimated: bool) -> str:
-        estimate = "<div class='node-estimate'>есть оценочные значения</div>" if estimated else ""
-        return node_html(title, lines + ([estimate] if estimate else []), css_class)
-
-    html = "<div class='plant-map'>" + "".join(card(*node) for node in main_nodes) + "</div>"
-    html += "<div class='plant-arrow'>Основной поток: палеты → КТЯ → товары → отсортированные КТЯ → палеты → машины</div>"
-    html += "<div class='plant-branch'>" + "".join(card(*node) for node in branch_nodes) + "</div>"
-    st.markdown(html, unsafe_allow_html=True)
-    st.caption("Точные остатки берутся напрямую из файла результатов. Оценочные остатки считаются по разнице накопительных счетчиков, потому что модель пока не пишет все внутренние очереди.")
+    badge_positions = {
+        "Зона 1": (15, 87), "Зона 2": (52.5, 87),
+        "Зона 3": (53, 47), "Зона 4": (131, 87),
+    }
+    badge_x: list[float] = []
+    badge_y: list[float] = []
+    badge_text: list[str] = []
+    badge_colors: list[str] = []
+    badge_lines: list[str] = []
+    hover_data: list[list[str]] = []
+    title_positions = {
+        "Зона 1": (29, 87, "center"),
+        "Зона 2": (72, 87, "center"),
+        "Зона 3": (78, 47, "center"),
+        "Зона 4": (142, 87, "center"),
+    }
+    for zone_id, data in zone_data.items():
+        badge_x.append(badge_positions[zone_id][0])
+        badge_y.append(badge_positions[zone_id][1])
+        badge_text.append(zone_id.split()[-1])
+        badge_colors.append(data["color"])
+        badge_lines.append("#facc15" if zone_id == selected_zone else "#dce8f5")
+        hover_data.append([
+            zone_id, data["title"], data["metrics"][0][0], data["metrics"][0][1],
+            data["metrics"][1][0], data["metrics"][1][1],
+        ])
+        tx, ty, align = title_positions[zone_id]
+        fig.add_annotation(
+            x=tx, y=ty,
+            text=(f"<b>{data['title']}</b><br>"
+                  f"{data['metrics'][0][1]} · {data['metrics'][1][1]}"),
+            showarrow=False, align=align, font=dict(size=9, color="#edf5ff"),
+        )
+    fig.add_trace(go.Scatter(
+        x=badge_x, y=badge_y, mode="markers+text", text=badge_text,
+        textposition="middle center", customdata=hover_data,
+        marker=dict(size=28, color=badge_colors, line=dict(color=badge_lines, width=3)),
+        textfont=dict(size=11, color="#071424"),
+        hovertemplate=("<b>%{customdata[0]} · %{customdata[1]}</b><br>"
+                       "%{customdata[2]}: %{customdata[3]}<br>"
+                       "%{customdata[4]}: %{customdata[5]}<extra></extra>"),
+        showlegend=False,
+    ))
+    fig.add_annotation(x=5, y=50, text="ВХОДЯЩИЙ<br>ТРАНСПОРТ", textangle=-90, showarrow=False,
+                       font=dict(size=9, color="#7489a2"))
+    fig.add_annotation(x=159, y=50, text="ИСХОДЯЩИЙ<br>ТРАНСПОРТ", textangle=90, showarrow=False,
+                       font=dict(size=9, color="#7489a2"))
+    fig.update_layout(
+        template="plotly_dark", paper_bgcolor="#071424", plot_bgcolor="#071424", height=590,
+        margin=dict(l=4, r=4, t=5, b=5), showlegend=False, dragmode=False,
+        clickmode="event+select",
+        xaxis=dict(range=[0, 164], visible=False, fixedrange=True),
+        yaxis=dict(range=[7, 94], visible=False, fixedrange=True),
+        hoverlabel=dict(bgcolor="#10223a", bordercolor="#405a78", font=dict(color="#f8fafc")),
+    )
+    return fig
 
 
 def robot_specs(params: dict[str, Any]) -> list[RobotSpec]:
@@ -753,28 +901,6 @@ def robot_specs(params: dict[str, Any]) -> list[RobotSpec]:
     return specs
 
 
-def selected_robot_id_from_event(event: Any) -> str | None:
-    if not event:
-        return None
-    selection = getattr(event, "selection", None)
-    if selection is None and isinstance(event, dict):
-        selection = event.get("selection")
-    points = getattr(selection, "points", None)
-    if points is None and isinstance(selection, dict):
-        points = selection.get("points")
-    if not points:
-        return None
-    point = points[0]
-    customdata = getattr(point, "customdata", None)
-    if customdata is None and isinstance(point, dict):
-        customdata = point.get("customdata")
-    if isinstance(customdata, (list, tuple)) and customdata:
-        return str(customdata[0])
-    if isinstance(customdata, str):
-        return customdata
-    return None
-
-
 ROBOT_ZONE_META = {
     "Зона 1": ("Приёмка", "#38bdf8"),
     "Зона 2": ("Вскрытие и DWS", "#a78bfa"),
@@ -809,320 +935,434 @@ def grouped_robot_specs(specs: list[RobotSpec]) -> dict[str, list[RobotSpec]]:
     return groups
 
 
-def robot_map_figure(specs: list[RobotSpec], selected_id: str | None, zone_filter: str) -> go.Figure:
-    all_groups = grouped_robot_specs(specs)
-    zones = [
-        zone_id for zone_id in ROBOT_ZONE_META
-        if zone_filter == "Все зоны" or zone_id == zone_filter
-    ]
+def selected_robot_id_from_event(event: Any) -> str | None:
+    if not event:
+        return None
+    selection = getattr(event, "selection", None)
+    if selection is None and isinstance(event, dict):
+        selection = event.get("selection")
+    points = getattr(selection, "points", None)
+    if points is None and isinstance(selection, dict):
+        points = selection.get("points")
+    if not points:
+        return None
+    point = points[0]
+    customdata = getattr(point, "customdata", None)
+    if customdata is None and isinstance(point, dict):
+        customdata = point.get("customdata")
+    if isinstance(customdata, (list, tuple)) and customdata:
+        return str(customdata[0])
+    if isinstance(customdata, str):
+        return customdata
+    return None
+
+
+def zone_equipment_figure(
+    specs: list[RobotSpec], zone_id: str, selected_id: str | None, docks_available: int
+) -> go.Figure:
+    groups = grouped_robot_specs([spec for spec in specs if robot_zone_id(spec) == zone_id])
+    base_color = ROBOT_ZONE_META[zone_id][1]
     fig = go.Figure()
-    lane_height = 15.5
-    content_left = 13.0
-    content_right = 98.5
-    group_gap = 1.15
-    selected_point: tuple[float, float, RobotSpec, str] | None = None
+    coordinates: dict[str, list[tuple[float, float]]] = {}
 
-    for lane_index, zone_id in enumerate(zones):
-        zone_title, zone_color = ROBOT_ZONE_META[zone_id]
-        y0 = lane_index * lane_height
-        y1 = y0 + lane_height - 1.2
-        center_y = (y0 + y1) / 2
-        zone_groups = [
-            (group_id, group_specs)
-            for group_id, group_specs in all_groups.items()
-            if robot_zone_id(group_specs[0]) == zone_id
-        ]
-        group_width = (
-            content_right - content_left - group_gap * (len(zone_groups) - 1)
-        ) / len(zone_groups)
-
-        fig.add_shape(
-            type="rect", x0=0.5, y0=y0 + 0.25, x1=99.5, y1=y1,
-            line=dict(color=zone_color, width=1),
-            fillcolor=zone_color, opacity=0.075, layer="below",
-        )
-        fig.add_annotation(
-            x=2.0, y=center_y - 0.5,
-            text=f"<b>{zone_id}</b><br><span style='font-size:10px'>{zone_title}</span>",
-            showarrow=False, xanchor="left", align="left",
-            font=dict(size=13, color="#f8fafc"),
-        )
-        fig.add_annotation(
-            x=2.0, y=center_y + 2.15,
-            text=f"{sum(len(group) for _, group in zone_groups)} ед.",
-            showarrow=False, xanchor="left",
-            font=dict(size=10, color=zone_color),
-        )
-
-        for group_index, (group_id, group_specs) in enumerate(zone_groups):
-            x0 = content_left + group_index * (group_width + group_gap)
-            x1 = x0 + group_width
-            group_selected = any(spec.id == selected_id for spec in group_specs)
+    fig.add_shape(
+        type="rect", x0=3, y0=6, x1=97, y1=92,
+        line=dict(color="#40556e", width=2), fillcolor="#09192b", layer="below",
+    )
+    fig.add_shape(
+        type="rect", x0=5.5, y0=8.5, x1=94.5, y1=89.5,
+        line=dict(color="rgba(250,204,21,.2)", width=1, dash="dash"),
+        fillcolor="rgba(0,0,0,0)", layer="below",
+    )
+    for pillar_x in [12, 30, 50, 70, 88]:
+        for pillar_y in [12, 50, 86]:
             fig.add_shape(
-                type="rect", x0=x0, y0=y0 + 1.15, x1=x1, y1=y1 - 0.8,
-                line=dict(
-                    color="#facc15" if group_selected else "rgba(203,213,225,.28)",
-                    width=2.3 if group_selected else 1,
-                ),
-                fillcolor=zone_color,
-                opacity=0.20 if group_selected else 0.105,
-                layer="below",
-            )
-            fig.add_annotation(
-                x=(x0 + x1) / 2, y=y0 + 2.45,
-                text=f"<b>{robot_group_label(group_specs[0])}</b> · {len(group_specs)}",
-                showarrow=False, align="center",
-                font=dict(size=10 if len(zone_groups) > 4 else 11, color="#eef6ff"),
+                type="circle", x0=pillar_x - .45, y0=pillar_y - .45,
+                x1=pillar_x + .45, y1=pillar_y + .45,
+                line=dict(color="#53667d", width=1), fillcolor="#53667d", layer="below",
             )
 
-            columns = min(5, len(group_specs))
-            rows = math.ceil(len(group_specs) / columns)
-            x_pad = min(2.0, group_width * 0.16)
-            dot_x0 = x0 + x_pad
-            dot_x1 = x1 - x_pad
-            dot_y0 = y0 + 5.0
-            dot_y1 = y1 - 2.0
-            x_step = (dot_x1 - dot_x0) / max(1, columns - 1)
-            y_step = (dot_y1 - dot_y0) / max(1, rows - 1)
-            xs: list[float] = []
-            ys: list[float] = []
-            customdata: list[list[str]] = []
+    if zone_id == "Зона 1":
+        lane_y = [13 + index * 3.75 for index in range(20)]
+        coordinates["WrapperRemover"] = [(31, y) for y in lane_y]
+        coordinates["Depalletizer"] = [(49, y) for y in lane_y]
+        for index, y in enumerate(lane_y):
+            fig.add_shape(
+                type="line", x0=10, y0=y, x1=88, y1=y,
+                line=dict(color="rgba(56,189,248,.18)", width=1.2), layer="below",
+            )
+            fig.add_shape(
+                type="rect", x0=13, y0=y - 1.15, x1=20, y1=y + 1.15,
+                line=dict(color="#317d9a", width=.7), fillcolor="#123448", layer="below",
+            )
+            if index % 4 == 0:
+                fig.add_annotation(x=7.5, y=y, text=f"{index + 1:02d}", showarrow=False,
+                                   font=dict(size=8, color="#647c97"))
+        fig.add_shape(
+            type="line", x0=57, y0=11, x1=57, y1=87,
+            line=dict(color="#2e91b5", width=5), layer="below",
+        )
+        for y in [16, 28, 40, 52, 64, 76, 86]:
+            fig.add_shape(
+                type="rect", x0=3, y0=y - 2.2, x1=6.5, y1=y + 2.2,
+                line=dict(color="#91a5bd", width=1), fillcolor="#304157", layer="below",
+            )
+        fig.add_annotation(x=16.5, y=95, text="<b>ПАЛЕТНЫЙ БУФЕР</b>", showarrow=False,
+                           font=dict(size=9, color="#7eaec3"))
+        fig.add_annotation(x=31, y=95, text="<b>СНЯТИЕ ПЛЁНКИ · 20</b>", showarrow=False,
+                           font=dict(size=9, color="#8fd8f2"))
+        fig.add_annotation(x=49, y=95, text="<b>ДЕПАЛЕТИЗАЦИЯ · 20</b>", showarrow=False,
+                           font=dict(size=9, color="#8fd8f2"))
+        fig.add_annotation(
+            x=94, y=50, text="В ЗОНУ 2", showarrow=True, arrowhead=2, arrowsize=1,
+            arrowwidth=2, arrowcolor="#68b9d7", ax=-45, ay=0,
+            font=dict(size=9, color="#83c9e3"),
+        )
 
-            for robot_index, spec in enumerate(group_specs):
-                column = robot_index % columns
-                row = robot_index // columns
-                point_x = (dot_x0 + dot_x1) / 2 if columns == 1 else dot_x0 + column * x_step
-                point_y = (dot_y0 + dot_y1) / 2 if rows == 1 else dot_y0 + row * y_step
-                if spec.id == selected_id:
-                    selected_point = (point_x, point_y, spec, zone_color)
-                    continue
-                xs.append(point_x)
-                ys.append(point_y)
-                customdata.append([
-                    spec.id, spec.name, spec.zone, spec.process_time,
-                    f"{spec.width:g} × {spec.height:g} м",
-                ])
+    elif zone_id == "Зона 2":
+        group_ids = [
+            "CaseUnpacker", "Singulator", "InfidConveyor",
+            "DWSScanner", "DivertGate", "RescanRobot",
+        ]
+        stage_x = [12, 27, 43, 59, 74, 87]
+        lane_y = [12.5 + index * 3.8 for index in range(20)]
+        for group_id, x in zip(group_ids, stage_x):
+            coordinates[group_id] = [(x, y) for y in lane_y]
+        for index, y in enumerate(lane_y):
+            fig.add_shape(
+                type="line", x0=7, y0=y, x1=92, y1=y,
+                line=dict(color="rgba(167,139,250,.24)", width=1.5), layer="below",
+            )
+            if index % 4 == 0:
+                fig.add_annotation(x=4.8, y=y, text=f"{index + 1:02d}", showarrow=False,
+                                   font=dict(size=8, color="#72698e"))
+        for y in lane_y:
+            fig.add_shape(
+                type="rect", x0=56.5, y0=y - 1.15, x1=61.5, y1=y + 1.15,
+                line=dict(color="#b7a7f7", width=.7), fillcolor="#322663", layer="below",
+            )
+        fig.add_shape(
+            type="line", x0=93, y0=10, x1=93, y1=88,
+            line=dict(color="#8b7cf6", width=5), layer="below",
+        )
+        short_labels = ["ВСКРЫТИЕ", "СИНГУЛЯЦИЯ", "ИНФИД", "DWS", "NONSORT", "РЕСКАН"]
+        for x, label in zip(stage_x, short_labels):
+            fig.add_annotation(x=x, y=95, text=f"<b>{label}</b>", showarrow=False,
+                               font=dict(size=8, color="#c3b8f8"))
+        fig.add_annotation(
+            x=95, y=50, text="НА СОРТЕР", showarrow=True, arrowhead=2, arrowsize=1,
+            arrowwidth=2, arrowcolor="#aa96fb", ax=-40, ay=0,
+            font=dict(size=9, color="#c6b9fb"),
+        )
+        fig.add_annotation(x=74, y=7.5, text="↘ ветка нестандарта", showarrow=False,
+                           font=dict(size=9, color="#d49b3f"))
 
-            if xs:
-                fig.add_trace(go.Scatter(
-                    x=xs, y=ys, mode="markers", customdata=customdata,
-                    marker=dict(
-                        size=10 if len(zone_groups) <= 4 else 8,
-                        color=zone_color, opacity=0.9,
-                        line=dict(width=1, color="rgba(248,250,252,.72)"),
-                    ),
-                    hovertemplate=(
-                        "<b>%{customdata[1]}</b><br>%{customdata[2]}"
-                        "<br>Цикл: %{customdata[3]}<br>Габарит: %{customdata[4]}"
-                        "<extra>Нажмите для выбора</extra>"
-                    ),
-                    showlegend=False,
-                ))
+    elif zone_id == "Зона 3":
+        loader_specs = groups["EmptyCaseLoader"]
+        sorter_specs = groups["SortingRobot"]
+        picker_specs = groups["FilledCasePicker"]
+        loader_y = [15 + index * 7.7 for index in range(len(loader_specs))]
+        picker_y = [15 + index * 7.7 for index in range(len(picker_specs))]
+        coordinates["EmptyCaseLoader"] = [(13, y) for y in loader_y]
+        coordinates["FilledCasePicker"] = [(87, y) for y in picker_y]
+        coordinates["SortingRobot"] = [
+            (50 + 27 * math.cos(2 * math.pi * index / len(sorter_specs)),
+             50 + 23 * math.sin(2 * math.pi * index / len(sorter_specs)))
+            for index in range(len(sorter_specs))
+        ]
+        fig.add_shape(
+            type="rect", x0=23, y0=21, x1=77, y1=79,
+            line=dict(color="#42d6a1", width=4), fillcolor="#0d2b28", layer="below",
+        )
+        fig.add_shape(
+            type="rect", x0=34, y0=32, x1=66, y1=68,
+            line=dict(color="#2fb784", width=2), fillcolor="#091d1c", layer="below",
+        )
+        for chute_y in [25, 32, 39, 46, 53, 60, 67, 74]:
+            fig.add_shape(
+                type="line", x0=18, y0=chute_y, x1=23, y1=chute_y,
+                line=dict(color="#5ce0b2", width=2), layer="below",
+            )
+            fig.add_shape(
+                type="line", x0=77, y0=chute_y, x1=82, y1=chute_y,
+                line=dict(color="#5ce0b2", width=2), layer="below",
+            )
+        for chute_x in [28, 36, 44, 52, 60, 68, 74]:
+            fig.add_shape(
+                type="line", x0=chute_x, y0=16, x1=chute_x, y1=21,
+                line=dict(color="#5ce0b2", width=2), layer="below",
+            )
+            fig.add_shape(
+                type="line", x0=chute_x, y0=79, x1=chute_x, y1=84,
+                line=dict(color="#5ce0b2", width=2), layer="below",
+            )
+        for y in loader_y:
+            fig.add_shape(
+                type="line", x0=15, y0=y, x1=22, y1=y,
+                line=dict(color="rgba(52,211,153,.26)", width=1.2), layer="below",
+            )
+        for y in picker_y:
+            fig.add_shape(
+                type="line", x0=78, y0=y, x1=85, y1=y,
+                line=dict(color="rgba(52,211,153,.26)", width=1.2), layer="below",
+            )
+        fig.add_annotation(x=13, y=95, text="<b>ПОДАЧА ПУСТЫХ КТЯ · 10</b>", showarrow=False,
+                           font=dict(size=9, color="#83dfbd"))
+        fig.add_annotation(x=50, y=50, text="<b>CROSS-BELT</b><br>чуты направлений",
+                           showarrow=False, font=dict(size=11, color="#a5ead1"))
+        fig.add_annotation(x=87, y=95, text="<b>СЪЁМ ПОЛНЫХ КТЯ · 10</b>", showarrow=False,
+                           font=dict(size=9, color="#83dfbd"))
+        fig.add_annotation(
+            x=96, y=50, text="В ЗОНУ 4", showarrow=True, arrowhead=2, arrowsize=1,
+            arrowwidth=2, arrowcolor="#5bd1a7", ax=-40, ay=0,
+            font=dict(size=9, color="#83dfbd"),
+        )
 
-            if group_index < len(zone_groups) - 1:
-                fig.add_annotation(
-                    x=x1 + group_gap / 2, y=center_y, text="›",
-                    showarrow=False, font=dict(size=21, color=zone_color),
+    else:
+        lane_y = [14 + index * 7.4 for index in range(10)]
+        pallet_y = [18 + index * 15 for index in range(5)]
+        coordinates["TampingRobot"] = [(20, y) for y in lane_y]
+        coordinates["SealingRobot"] = [(39, y) for y in lane_y]
+        coordinates["PalletizingRobot"] = [(62, y) for y in pallet_y]
+        for index, y in enumerate(lane_y):
+            target_y = pallet_y[min(index // 2, len(pallet_y) - 1)]
+            fig.add_shape(
+                type="line", x0=9, y0=y, x1=46, y1=y,
+                line=dict(color="rgba(245,158,11,.3)", width=2), layer="below",
+            )
+            fig.add_shape(
+                type="line", x0=46, y0=y, x1=59, y1=target_y,
+                line=dict(color="rgba(245,158,11,.22)", width=1.2), layer="below",
+            )
+        for col in range(3):
+            for row in range(8):
+                fig.add_shape(
+                    type="rect", x0=72 + col * 6, y0=12 + row * 9.1,
+                    x1=76 + col * 6, y1=17 + row * 9.1,
+                    line=dict(color="#bd8524", width=.8), fillcolor="#372a17", layer="below",
                 )
-
-        if lane_index < len(zones) - 1:
-            fig.add_annotation(
-                x=6.5, y=y1 + 0.58, text="↓",
-                showarrow=False, font=dict(size=17, color="#6f8bad"),
+        for y in [14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84]:
+            fig.add_shape(
+                type="rect", x0=94, y0=y - 2.1, x1=97, y1=y + 2.1,
+                line=dict(color="#91a5bd", width=1), fillcolor="#304157", layer="below",
             )
+        fig.add_annotation(x=20, y=95, text="<b>УТРЯСКА · 10</b>", showarrow=False,
+                           font=dict(size=9, color="#efbc57"))
+        fig.add_annotation(x=39, y=95, text="<b>ЗАКЛЕЙКА · 10</b>", showarrow=False,
+                           font=dict(size=9, color="#efbc57"))
+        fig.add_annotation(x=62, y=95, text="<b>ПАЛЕТАЙЗЕРЫ · 5</b>", showarrow=False,
+                           font=dict(size=9, color="#efbc57"))
+        fig.add_annotation(x=81, y=95, text="<b>БУФЕР ПАЛЕТ</b>", showarrow=False,
+                           font=dict(size=9, color="#b99558"))
+        fig.add_annotation(x=96, y=95, text=f"<b>{docks_available}/24 ВОРОТ</b>", showarrow=False,
+                           font=dict(size=9, color="#aebed2"))
+        fig.add_annotation(
+            x=96, y=50, text="В МАШИНУ", showarrow=True, arrowhead=2, arrowsize=1,
+            arrowwidth=2, arrowcolor="#d99a31", ax=-38, ay=0,
+            font=dict(size=9, color="#efbc57"),
+        )
+        fig.add_shape(
+            type="line", x0=8, y0=88, x1=47, y1=88,
+            line=dict(color="#f59e0b", width=2, dash="dot"), layer="below",
+        )
+        fig.add_annotation(x=27, y=89.5, text="nonsort / ручная обработка",
+                           showarrow=False, font=dict(size=9, color="#d99a31"))
+
+    selected_point: tuple[float, float, RobotSpec] | None = None
+    symbols = ["circle", "square", "diamond", "hexagon", "triangle-up", "triangle-down"]
+    for group_index, (group_id, group_specs) in enumerate(groups.items()):
+        points = coordinates[group_id]
+        regular_x: list[float] = []
+        regular_y: list[float] = []
+        customdata: list[list[str]] = []
+        for spec, (x, y) in zip(group_specs, points):
+            if spec.id == selected_id:
+                selected_point = (x, y, spec)
+                continue
+            regular_x.append(x)
+            regular_y.append(y)
+            customdata.append([
+                spec.id, spec.name, spec.process_time, f"{spec.width:g} × {spec.height:g} м",
+            ])
+        if regular_x:
+            fig.add_trace(go.Scatter(
+                x=regular_x, y=regular_y, mode="markers", customdata=customdata,
+                marker=dict(
+                    size=9 if len(group_specs) <= 10 else 7,
+                    color=base_color, opacity=.82, symbol=symbols[group_index % len(symbols)],
+                    line=dict(color="#dce8f5", width=.7),
+                ),
+                hovertemplate=("<b>%{customdata[1]}</b><br>Цикл: %{customdata[2]}"
+                               "<br>Габарит: %{customdata[3]}<extra></extra>"),
+                showlegend=False,
+            ))
 
     if selected_point:
-        point_x, point_y, selected_spec, zone_color = selected_point
+        x, y, spec = selected_point
         fig.add_trace(go.Scatter(
-            x=[point_x], y=[point_y], mode="markers",
-            customdata=[[
-                selected_spec.id, selected_spec.name, selected_spec.zone,
-                selected_spec.process_time, f"{selected_spec.width:g} × {selected_spec.height:g} м",
-            ]],
-            marker=dict(
-                size=16, color=zone_color, symbol="circle",
-                line=dict(width=4, color="#facc15"),
-            ),
-            hovertemplate=(
-                "<b>%{customdata[1]}</b><br>%{customdata[2]}"
-                "<br>Цикл: %{customdata[3]}<br>Габарит: %{customdata[4]}"
-                "<extra>Выбран</extra>"
-            ),
+            x=[x], y=[y], mode="markers", customdata=[[spec.id, spec.name, spec.process_time]],
+            marker=dict(size=17, color=base_color, line=dict(color="#facc15", width=4)),
+            hovertemplate="<b>%{customdata[1]}</b><br>Цикл: %{customdata[2]}<extra></extra>",
             showlegend=False,
         ))
+        fig.add_annotation(
+            x=x, y=y, text=f"№{spec.id.rsplit('_', 1)[1]}", showarrow=True,
+            arrowhead=0, arrowwidth=1, arrowcolor="#facc15", ax=0, ay=-24,
+            bgcolor="#10223a", bordercolor="#facc15", borderwidth=1, borderpad=3,
+            font=dict(size=9, color="#fff7c2"),
+        )
 
-    total_height = len(zones) * lane_height
     fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#071424",
-        plot_bgcolor="#09192b",
-        height=680 if len(zones) > 1 else 310,
-        margin=dict(l=5, r=5, t=8, b=5),
-        xaxis=dict(range=[0, 100], visible=False, fixedrange=True),
-        yaxis=dict(range=[total_height - 0.4, -0.4], visible=False, fixedrange=True),
-        hoverlabel=dict(bgcolor="#10223a", bordercolor="#405a78", font=dict(color="#f8fafc")),
-        showlegend=False,
+        template="plotly_dark", paper_bgcolor="#071424", plot_bgcolor="#071424", height=560,
+        margin=dict(l=5, r=5, t=22, b=5), showlegend=False, dragmode=False,
         clickmode="event+select",
-        dragmode=False,
+        xaxis=dict(range=[0, 100], visible=False, fixedrange=True),
+        yaxis=dict(range=[4, 98], visible=False, fixedrange=True),
+        hoverlabel=dict(bgcolor="#10223a", bordercolor="#405a78", font=dict(color="#f8fafc")),
     )
     return fig
 
 
-def render_robot_card(spec: RobotSpec | None) -> None:
-    if spec is None:
-        st.markdown(
-            """
-            <div class='robot-help'>
-                <div class='robot-kicker'>Паспорт оборудования</div>
-                <h3>Выберите робота</h3>
-                <div class='muted'>Нажмите на точку в группе или выберите экземпляр в списке.</div>
-                <div class='robot-description'>У каждого экземпляра на схеме есть отдельная интерактивная точка. После выбора здесь появятся его координаты из модели, габариты, операция и время цикла.</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        return
-
+def render_equipment_card(spec: RobotSpec) -> None:
     type_id = robot_type_id(spec)
     abbreviation = ROBOT_TYPE_ABBREVIATIONS.get(type_id, "R")
     number = spec.id.rsplit("_", 1)[1]
     st.markdown(
         f"""
-        <div class='robot-help'>
-            <div class='robot-kicker'>Паспорт оборудования</div>
-            <h3>{spec.name}</h3>
-            <div class='muted'>{spec.zone}</div>
-            <div class='robot-identity'>
-                <div class='robot-icon'>{abbreviation}</div>
-                <div><b>{robot_group_label(spec)}</b><span>Экземпляр №{number} · ID {spec.id}</span></div>
-            </div>
-            <div class='robot-stat-grid'>
-                <div class='robot-stat'><span>Время цикла</span><b>{spec.process_time}</b></div>
-                <div class='robot-stat'><span>Габарит</span><b>{spec.width:g} × {spec.height:g} м</b></div>
-                <div class='robot-stat'><span>Координата модели</span><b>x {spec.x:g} · y {spec.y:g}</b></div>
-                <div class='robot-stat'><span>Операция</span><b>{spec.action}</b></div>
-            </div>
-            <div class='robot-description'>{spec.description}</div>
+        <div class='equipment-card'>
+            <div class='equipment-badge'>{abbreviation}</div>
+            <div class='equipment-name'><b>{robot_group_label(spec)} №{number}</b><span>{spec.zone}</span></div>
+            <div class='equipment-value'><span>Цикл</span><b>{spec.process_time}</b></div>
+            <div class='equipment-value'><span>Габарит</span><b>{spec.width:g} × {spec.height:g} м</b></div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_robot_layout(params: dict[str, Any]) -> None:
+def render_warehouse_layout(
+    snapshot: dict[str, Any], timeline: list[dict[str, Any]], index: int, params: dict[str, Any]
+) -> None:
     specs = robot_specs(params)
     spec_by_id = {spec.id: spec for spec in specs}
-    selected_id = st.session_state.get("selected_robot_id")
-    if selected_id not in spec_by_id:
-        selected_id = specs[0].id
-        st.session_state.selected_robot_id = selected_id
+    zone_data = warehouse_zone_metrics(snapshot, timeline, index)
 
-    if st.session_state.pop("_sync_robot_controls", False):
-        selected_spec = spec_by_id[selected_id]
-        st.session_state.robot_group_select = robot_type_id(selected_spec)
-        st.session_state.robot_quick_select = selected_id
+    zone_click_target = st.session_state.pop("_zone_click_target", None)
+    if zone_click_target and zone_click_target in zone_data:
+        st.session_state.warehouse_zone_selector = zone_click_target
+    if st.session_state.get("warehouse_zone_selector") not in zone_data:
+        st.session_state.warehouse_zone_selector = "Зона 1"
+    selected_zone = st.radio(
+        "Открыть зону",
+        list(zone_data),
+        format_func=lambda zone_id: f"{zone_id} · {zone_data[zone_id]['short']}",
+        horizontal=True,
+        key="warehouse_zone_selector",
+    )
 
-    st.subheader("Карта оборудования")
+    event_overview = st.plotly_chart(
+        warehouse_overview_figure(zone_data, selected_zone),
+        key="warehouse_overview",
+        on_select="rerun",
+        selection_mode=("points",),
+        config={"displayModeBar": False, "scrollZoom": False, "responsive": True},
+    )
+    event_selected_zone = selected_robot_id_from_event(event_overview)
+    if event_selected_zone and event_selected_zone in zone_data and event_selected_zone != selected_zone:
+        selected_zone = event_selected_zone
+        st.session_state._zone_click_target = event_selected_zone
+        st.rerun()
+
+    selected_data = zone_data[selected_zone]
+    equipment_count = sum(robot_zone_id(spec) == selected_zone for spec in specs)
     st.markdown(
-        "<div class='robot-map-hint'><b>Технологический маршрут</b><span>Каждая точка — отдельный экземпляр. Группы идут слева направо по ходу обработки; точные координаты и габариты показываются в паспорте.</span></div>",
+        f"""
+        <div class='warehouse-header'>
+            <div>
+                <div class='warehouse-kicker'>План сортировочного центра</div>
+                <h2>{selected_zone} · {selected_data['title']}</h2>
+            </div>
+            <div class='warehouse-header-meta'>{equipment_count} единиц оборудования</div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
-    zone_cards = []
-    for zone_id, (title, color) in ROBOT_ZONE_META.items():
-        zone_specs = [spec for spec in specs if robot_zone_id(spec) == zone_id]
-        type_count = len(grouped_robot_specs(zone_specs))
-        type_word = "тип" if type_count == 1 else "типа" if 2 <= type_count <= 4 else "типов"
-        zone_cards.append(
-            f"<div class='robot-zone-summary' style='border-top:2px solid {color}'>"
-            f"<span>{zone_id} · {title}</span><b>{len(zone_specs)} ед.</b>"
-            f"<small>{type_count} {type_word} оборудования</small></div>"
-        )
-    st.markdown(f"<div class='robot-overview'>{''.join(zone_cards)}</div>", unsafe_allow_html=True)
-
-    control_cols = st.columns([1, 1.45, 1.15], gap="medium")
-    zone_filter = control_cols[0].selectbox(
-        "Показать на схеме",
-        ["Все зоны", *ROBOT_ZONE_META.keys()],
-        key="robot_zone_filter",
+    metric_cards = "".join(
+        f"<div class='zone-metric'><span>{label}</span><b>{value}</b></div>"
+        for label, value in selected_data["metrics"]
     )
-    available_specs = [
-        spec for spec in specs
-        if zone_filter == "Все зоны" or robot_zone_id(spec) == zone_filter
-    ]
-    available_groups = grouped_robot_specs(available_specs)
-    selected_group = robot_type_id(spec_by_id[selected_id])
-    if selected_group not in available_groups:
-        selected_group = next(iter(available_groups))
-        selected_id = available_groups[selected_group][0].id
+    st.markdown(f"<div class='zone-metrics'>{metric_cards}</div>", unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class='warehouse-flow-legend'>
+            <span><i style='background:#78a9d5'></i> основной поток</span>
+            <span><i style='background:#f59e0b'></i> нестандартные товары</span>
+            <span><i style='background:#4aa3c5'></i> возврат пустых КТЯ</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        "<div class='warehouse-subhead'><h3>Детальный план зоны</h3>"
+        "<span>выберите тип и номер оборудования</span></div>",
+        unsafe_allow_html=True,
+    )
+
+    zone_specs = [spec for spec in specs if robot_zone_id(spec) == selected_zone]
+    zone_groups = grouped_robot_specs(zone_specs)
+    selected_id = st.session_state.get("selected_robot_id")
+    if selected_id not in {spec.id for spec in zone_specs}:
+        selected_id = zone_specs[0].id
         st.session_state.selected_robot_id = selected_id
+    selected_group = robot_type_id(spec_by_id[selected_id])
+    if st.session_state.pop("_sync_robot_controls", False):
         st.session_state.robot_group_select = selected_group
         st.session_state.robot_quick_select = selected_id
-    elif st.session_state.get("robot_group_select") not in available_groups:
+    if st.session_state.get("robot_group_select") not in zone_groups:
         st.session_state.robot_group_select = selected_group
 
-    chosen_group = control_cols[1].selectbox(
+    control_cols = st.columns([1.6, 1], gap="medium")
+    chosen_group = control_cols[0].selectbox(
         "Тип оборудования",
-        list(available_groups),
+        list(zone_groups),
         format_func=lambda group_id: (
-            f"{robot_group_label(available_groups[group_id][0])} · {len(available_groups[group_id])} ед."
+            f"{robot_group_label(zone_groups[group_id][0])} · {len(zone_groups[group_id])} ед."
         ),
         key="robot_group_select",
     )
-    instance_options = [spec.id for spec in available_groups[chosen_group]]
+    instance_options = [spec.id for spec in zone_groups[chosen_group]]
     if st.session_state.get("robot_quick_select") not in instance_options:
         st.session_state.robot_quick_select = instance_options[0]
-    chosen_id = control_cols[2].selectbox(
+    chosen_id = control_cols[1].selectbox(
         "Экземпляр",
         instance_options,
-        format_func=lambda robot_id: f"№{robot_id.rsplit('_', 1)[1]} · {spec_by_id[robot_id].name}",
+        format_func=lambda robot_id: f"№{robot_id.rsplit('_', 1)[1]}",
         key="robot_quick_select",
     )
     if chosen_id != selected_id:
         selected_id = chosen_id
         st.session_state.selected_robot_id = chosen_id
 
-    legend = "".join(
-        f"<span><i style='background:{color}'></i>{zone_id} · {title}</span>"
-        for zone_id, (title, color) in ROBOT_ZONE_META.items()
-    )
-    st.markdown(
-        f"<div class='robot-map-legend'>{legend}<span>• точка = 1 экземпляр</span><span style='color:#facc15'>◉ выбранный</span></div>",
-        unsafe_allow_html=True,
-    )
-    event = st.plotly_chart(
-        robot_map_figure(specs, selected_id, zone_filter),
-        use_container_width=True,
-        key="robot_map_v2",
+    event_equip = st.plotly_chart(
+        zone_equipment_figure(
+            specs,
+            selected_zone,
+            selected_id,
+            max(1, int(params.get("docks_available", 15) or 15)),
+        ),
+        key="zone_equipment",
         on_select="rerun",
         selection_mode=("points",),
         config={"displayModeBar": False, "scrollZoom": False, "responsive": True},
     )
-    event_selected_id = selected_robot_id_from_event(event)
+    event_selected_id = selected_robot_id_from_event(event_equip)
     if event_selected_id and event_selected_id in spec_by_id and event_selected_id != selected_id:
+        selected_id = event_selected_id
         st.session_state.selected_robot_id = event_selected_id
         st.session_state._sync_robot_controls = True
         st.rerun()
-
-    detail_col, note_col = st.columns([1.7, 1], gap="large")
-    with detail_col:
-        render_robot_card(spec_by_id[selected_id])
-    with note_col:
-        st.markdown(
-            """
-            <div class='robot-help'>
-                <div class='robot-kicker'>Как читать схему</div>
-                <h3>Без лишнего масштаба</h3>
-                <div class='muted'>Схема показывает логику потока, а не строительный план.</div>
-                <div class='robot-description'>
-                    Ряды соответствуют зонам предприятия, карточки — последовательным операциям,
-                    а точки внутри карточек — реальным экземплярам из модели. Такой вид не растягивает
-                    цех из-за длинных конвейеров и не накладывает оборудование друг на друга.
-                    Физические X/Y и размеры выбранного объекта всегда доступны в паспорте слева.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    render_equipment_card(spec_by_id[selected_id])
 
 
 def dataframe_until(timeline: list[dict[str, Any]], index: int) -> pd.DataFrame:
@@ -1170,71 +1410,12 @@ def rate_dataframe(timeline: list[dict[str, Any]], index: int) -> pd.DataFrame:
 def render_graphs(timeline: list[dict[str, Any]], index: int) -> None:
     df = dataframe_until(timeline, index)
     selected_minute = numeric(timeline[index].get("time_minutes"))
-    st.plotly_chart(line_chart(df, ["items_scanned", "items_sorted"], "Просканировано и отсортировано товаров", selected_minute), use_container_width=True)
+    st.plotly_chart(line_chart(df, ["items_scanned", "items_sorted"], "Просканировано и отсортировано товаров", selected_minute))
     cols = st.columns(2)
-    cols[0].plotly_chart(line_chart(df, ["cases_packed", "pallets_formed"], "Упаковка и палетизация", selected_minute), use_container_width=True)
-    cols[1].plotly_chart(line_chart(df, ["trucks_loaded"], "Загружено машин", selected_minute), use_container_width=True)
+    cols[0].plotly_chart(line_chart(df, ["cases_packed", "pallets_formed"], "Упаковка и палетизация", selected_minute))
+    cols[1].plotly_chart(line_chart(df, ["trucks_loaded"], "Загружено машин", selected_minute))
     rates = rate_dataframe(timeline, index)
-    st.plotly_chart(line_chart(rates, ["items_scanned", "items_sorted", "cases_packed", "pallets_formed"], "Скорость обработки", selected_minute), use_container_width=True)
-
-
-def render_useful_report(snapshot: dict[str, Any], timeline: list[dict[str, Any]], index: int) -> None:
-    scanned_rate = delta_per_hour(timeline, index, "items_scanned")[0]
-    sorted_rate = delta_per_hour(timeline, index, "items_sorted")[0]
-    packed_rate = delta_per_hour(timeline, index, "cases_packed")[0]
-    pallet_rate = delta_per_hour(timeline, index, "pallets_formed")[0]
-    sorter_util = numeric(metric(snapshot, "sorter_avg_utilization_pct")[0])
-    zone4_util = numeric(metric(snapshot, "zone4_buffer_utilization_pct")[0])
-    pallet_buffer = numeric(metric(snapshot, "pallets_in_buffer")[0]) or 0
-    trucks_loaded = numeric(metric(snapshot, "trucks_loaded")[0]) or 0
-    pallets_formed = numeric(metric(snapshot, "pallets_formed")[0]) or 0
-
-    if sorter_util is not None and sorter_util >= 90:
-        bottleneck = "Сортировка на пределе: добавьте сортировщиков или снизьте входящий поток."
-    elif zone4_util is not None and zone4_util >= 70:
-        bottleneck = "Отгрузка начинает забиваться: проверьте ворота и правило комплектации машины."
-    elif pallet_buffer > 0:
-        bottleneck = "Приёмка копит палеты: входящий поток выше текущей обработки."
-    else:
-        bottleneck = "Явного узкого места по текущему снимку не видно."
-
-    if pallets_formed > 0 and trucks_loaded == 0:
-        action = "Если нужно увидеть отгрузку, увеличьте длительность сценария: машина ждёт партию палет и nonsort-тележек."
-    elif sorted_rate is not None and scanned_rate is not None and sorted_rate < scanned_rate * 0.9:
-        action = "Сортировка отстаёт от сканирования: увеличьте количество сортировщиков в сайдбаре."
-    elif packed_rate is not None and pallet_rate is not None and packed_rate > 0 and pallet_rate == 0:
-        action = "КТЯ упаковываются, но палеты не формируются: смотрите зону 4 и запас пустых палет."
-    else:
-        action = "Для сравнения сценариев меняйте поток, сортировщиков, ворота и время обработки в сайдбаре."
-
-    cards = [
-        ("Поток сейчас", f"Скан: {format_value(scanned_rate)}/ч; сортировка: {format_value(sorted_rate)}/ч; упаковка: {format_value(packed_rate)}/ч."),
-        ("Главный риск", bottleneck),
-        ("Что сделать", action),
-    ]
-    cols = st.columns(3)
-    for col, (title, body) in zip(cols, cards):
-        col.markdown(f"<div class='decision-card'><h4>{title}</h4><p>{body}</p></div>", unsafe_allow_html=True)
-
-
-def render_recommendations(recommendations: list[dict[str, Any]]) -> None:
-    st.subheader("Рекомендации по итогам симуляции")
-    if not recommendations:
-        st.info("В текущем файле результатов рекомендаций нет. Запустите симуляцию ещё раз, чтобы модель сформировала анализ.")
-        return
-
-    for item in recommendations:
-        title = str(item.get("title") or "Рекомендация")
-        reason = str(item.get("reason") or "Причина не указана.")
-        recommendation = str(item.get("recommendation") or "Рекомендация не указана.")
-        level = item.get("level")
-        message = f"**{title}**\n\nПочему: {reason}\n\nЧто сделать: {recommendation}"
-        if level == "critical":
-            st.error(message)
-        elif level == "warning":
-            st.warning(message)
-        else:
-            st.success(message)
+    st.plotly_chart(line_chart(rates, ["items_scanned", "items_sorted", "cases_packed", "pallets_formed"], "Скорость обработки", selected_minute))
 
 
 def write_what_if_params(params: dict[str, Any]) -> None:
@@ -1322,8 +1503,6 @@ def render_sidebar(load_result: dict[str, Any], timeline: list[dict[str, Any]]) 
     processing_time = st.sidebar.slider("Время обработки, множитель", 0.5, 2.0, step=0.1, key="what_if_processing_time")
     duration_hours = st.sidebar.slider("Длительность расчёта, часов", 1, 24, key="what_if_duration_hours")
 
-    st.sidebar.caption("Время обработки 0.5x быстрее базового, 2.0x медленнее. Для быстрой проверки оставьте 1–2 часа.")
-
     next_params = dict(params)
     next_params["sorters_count"] = int(sorters)
     next_params["docks_available"] = int(docks)
@@ -1333,8 +1512,8 @@ def render_sidebar(load_result: dict[str, Any], timeline: list[dict[str, Any]]) 
     for key, default in [("nonsort_percent", read_config_defaults()["nonsort_percent"]), ("scenario_name", "Базовый сценарий (Default)")]:
         next_params.setdefault(key, default)
 
-    if st.sidebar.button("Запустить симуляцию", type="primary", use_container_width=True):
-        with st.spinner(f"Считаю {duration_hours} ч. Результаты обновятся только после успешного завершения."):
+    if st.sidebar.button("Запустить симуляцию", type="primary", width="stretch"):
+        with st.spinner("Расчёт..."):
             result = run_simulation(next_params)
         st.session_state.last_run = result
         st.session_state.last_stdout = result.get("stdout", "")
@@ -1342,42 +1521,13 @@ def render_sidebar(load_result: dict[str, Any], timeline: list[dict[str, Any]]) 
             st.session_state.selected_snapshot_index = 0
             st.rerun()
 
-    st.sidebar.header("Статус запуска")
     last_run = st.session_state.get("last_run")
-    if not last_run:
-        st.sidebar.info("В этой сессии симуляция ещё не запускалась.")
-    elif last_run.get("ok"):
-        st.sidebar.success(f"Последний запуск успешен, код завершения: {last_run.get('returncode')}")
-    else:
-        st.sidebar.error(f"Ошибка запуска, код завершения: {last_run.get('returncode')}")
+    if last_run and last_run.get("ok"):
+        st.sidebar.success("Расчёт завершён")
+    elif last_run:
+        st.sidebar.error("Ошибка расчёта")
         with st.sidebar.expander("Текст ошибки"):
             st.code(last_run.get("stderr") or "Ошибок не передано")
-    if st.session_state.get("last_stdout"):
-        with st.sidebar.expander("Журнал последнего запуска"):
-            st.code(st.session_state.last_stdout)
-
-
-def render_diagnostics(load_result: dict[str, Any], timeline: list[dict[str, Any]], params: dict[str, Any]) -> None:
-    diagnostics = collect_diagnostics(timeline)
-    st.subheader("Каких данных не хватает")
-    if diagnostics["missing"]:
-        missing = [path_label(path) for path in diagnostics["missing"]]
-        st.dataframe(pd.DataFrame({"Показатель": missing}), use_container_width=True, hide_index=True)
-    else:
-        st.success("Ожидаемые поля присутствуют.")
-    st.subheader("Подозрительные расчётные значения")
-    if diagnostics["negative_estimates"]:
-        st.dataframe(pd.DataFrame({"Проверка": diagnostics["negative_estimates"]}), use_container_width=True, hide_index=True)
-    else:
-        st.write("Не обнаружены.")
-    st.warning("Расчётные метрики: текущие потоки за последний час; палеты, сформированные, но не учтённые в завершённых машинах. Остатки по некоторым зонам оценочные, потому что файл результатов не содержит таких данных напрямую.")
-    st.subheader("Параметры сценария")
-    st.dataframe(params_dataframe(params), use_container_width=True, hide_index=True)
-    st.subheader("Файл с результатами")
-    last_minute = timeline[-1].get("time_minutes") if timeline else None
-    st.write(f"Снимков: {len(timeline)}; последняя минута: {last_minute}")
-    if len(timeline) != 1441 or timeline[0].get("time_minutes") != 0 or last_minute != 1440:
-        st.info("Текущий файл не выглядит как полный расчёт 00:00–24:00 из 1441 снимка. Интерфейс продолжает работать по доступным данным.")
 
 
 def main() -> None:
@@ -1410,44 +1560,24 @@ def main() -> None:
         key="selected_snapshot_index",
     )
     snapshot = timeline[selected_index]
-    st.caption(f"Показан момент {snapshot.get('time_str', MISSING)} ({format_value(snapshot.get('time_minutes'))} мин), снимок {selected_index} из {max_index}.")
+    st.caption(f"{snapshot.get('time_str', MISSING)} · {format_value(snapshot.get('time_minutes'))} мин")
     warning = timeline_data_warning(timeline)
     if warning:
-        st.markdown(f"<div class='data-warning'><b>Нужен пересчёт результатов.</b> {warning}</div>", unsafe_allow_html=True)
+        st.warning(warning)
 
     render_kpi_cards(snapshot, timeline, selected_index)
-    st.subheader("Схема предприятия")
-    render_plant_scheme(snapshot, timeline, selected_index)
-    render_robot_layout(params)
-    render_recommendations(load_result.get("recommendations", []))
-    st.subheader("Короткий отчёт")
-    render_useful_report(snapshot, timeline, selected_index)
+    render_warehouse_layout(snapshot, timeline, selected_index, params)
 
-    tabs = st.tabs(["Тренды", "Что проверить"])
-    with tabs[0]:
-        render_graphs(timeline, selected_index)
-    with tabs[1]:
-        st.caption("Здесь только прикладные проверки. Сырые таблицы спрятаны ниже, чтобы не забивать dashboard.")
-        flow_rows = []
-        for title, name in [
-            ("Сканирование, товаров в час", "items_scanned"), ("Сортировка, товаров в час", "items_sorted"),
-            ("Нестандартные товары в час", "nonsort_items"), ("Упаковка, КТЯ в час", "cases_packed"),
-            ("Палетизация, палет в час", "pallets_formed"), ("Отгрузка, машин в час", "trucks_loaded"),
-        ]:
-            rate, window = delta_per_hour(timeline, selected_index, name)
-            flow_rows.append({"Показатель": title, "Значение в час": rate, "Окно, минут": window})
-        st.dataframe(pd.DataFrame(flow_rows), use_container_width=True, hide_index=True)
-        pallets = numeric(metric(snapshot, "pallets_formed")[0])
-        trucks = numeric(metric(snapshot, "trucks_loaded")[0])
-        estimated = max(0, pallets - trucks * 16) if pallets is not None and trucks is not None else None
-        st.metric("Палеты, которые ещё не уехали", format_value(estimated), "Оценка: сформировано минус машины * 16")
-        st.info("Если цифры выглядят странно, сначала проверьте длительность сценария и правило комплектации машины: отгрузка ждёт case-палеты и nonsort-тележки.")
-        with st.expander("Техническая диагностика"):
-            render_diagnostics(load_result, timeline, params)
-        with st.expander("Сырые данные выбранного момента"):
-            st.dataframe(readable_snapshot_dataframe(snapshot), use_container_width=True, hide_index=True)
-        with st.expander("Сырая таблица по времени"):
-            st.dataframe(readable_dataframe(dataframe_until(timeline, selected_index)), use_container_width=True)
+    st.subheader("Динамика")
+    render_graphs(timeline, selected_index)
+    with st.expander("Данные модели"):
+        data_tabs = st.tabs(["Текущий момент", "Временной ряд", "Параметры"])
+        with data_tabs[0]:
+            st.dataframe(readable_snapshot_dataframe(snapshot), width="stretch", hide_index=True)
+        with data_tabs[1]:
+            st.dataframe(readable_dataframe(dataframe_until(timeline, selected_index)), width="stretch")
+        with data_tabs[2]:
+            st.dataframe(params_dataframe(params), width="stretch", hide_index=True)
 
 
 if __name__ == "__main__":
